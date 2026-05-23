@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InvestmentSwarm — Multi-Agent Portfolio Management</title>
+  <style>
+    :root {
+      --primary: #2563EB;
+      --secondary: #1E3A5F;
+      --accent: #10B981;
+      --bg: #0B1120;
+      --surface: #132035;
+      --surface-2: #172840;
+      --text: #E2E8F0;
+      --muted: #64748B;
+      --success: #10B981;
+      --warning: #F59E0B;
+      --error: #EF4444;
+      --info: #3B82F6;
+      --border: rgba(255,255,255,0.08);
+      --border-soft: rgba(100,116,139,0.16);
+      --shadow: 0 4px 12px rgba(0,0,0,0.15);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar: 240px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: var(--sidebar) 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: rgba(19,32,53,0.9);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .brand-text p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .nav, .status-stack, .settings {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .nav a {
+      text-decoration: none;
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: 0.2s ease;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav a:hover, .nav a.active {
+      background: rgba(37,99,235,0.12);
+      border-color: rgba(37,99,235,0.25);
+    }
+
+    .agent-mini {
+      display: grid;
+      grid-template-columns: 10px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--success);
+      box-shadow: 0 0 0 4px rgba(16,185,129,0.12);
+    }
+
+    .dot.warn { background: var(--warning); box-shadow: 0 0 0 4px rgba(245,158,11,0.12); }
+    .dot.info { background: var(--info); box-shadow: 0 0 0 4px rgba(59,130,246,0.12); }
+
+    .agent-mini span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .main {
+      padding: 24px;
+    }
+
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 28px;
+      background: radial-gradient(circle at top right, rgba(37,99,235,0.18), transparent 30%), var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero h2 {
+      margin: 0;
+      font-size: 36px;
+      line-height: 1.2;
+    }
+
+    .hero p {
+      margin: 12px 0 0;
+      color: var(--muted);
+      max-width: 760px;
+      line-height: 1.6;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border-color: rgba(100,116,139,0.25);
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(37,99,235,0.3);
+      background: rgba(37,99,235,0.08);
+    }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(140px, 1fr));
+      gap: 12px;
+      min-width: 320px;
+    }
+
+    .metric-box, .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      transition: all 0.2s ease;
+    }
+
+    .metric-box:hover, .card:hover {
+      border-color: rgba(37,99,235,0.25);
+      box-shadow: var(--shadow);
+    }
+
+    .metric-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .metric-value {
+      margin-top: 8px;
+      font-size: 26px;
+      font-weight: 700;
+    }
+
+    .metric-sub {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .kpi-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .content-grid {
+      grid-template-columns: 1.45fr 1fr;
+      align-items: start;
+    }
+
+    .agents-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bottom-grid {
+      grid-template-columns: 1.1fr 0.9fr;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.4;
+    }
+
+    .card-subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .badge-success { background: rgba(16,185,129,0.12); color: var(--success); }
+    .badge-warning { background: rgba(245,158,11,0.12); color: var(--warning); }
+    .badge-error { background: rgba(239,68,68,0.12); color: var(--error); }
+    .badge-info { background: rgba(59,130,246,0.12); color: var(--info); }
+
+    .agent-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .agent-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .agent-name {
+      font-weight: 600;
+      font-size: 18px;
+    }
+
+    .agent-meta {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(100,116,139,0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+    }
+
+    .agent-thesis {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #cfd8e3;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(37,99,235,0.12);
+      color: #bfdbfe;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .thesis-builder {
+      display: grid;
+      gap: 16px;
+    }
+
+    .thesis-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .field input, .field textarea, .field select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .field textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .thesis-preview {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .thesis-preview p {
+      margin: 0;
+      color: #d5deea;
+      line-height: 1.65;
+    }
+
+    .chart-wrap {
+      display: grid;
+      gap: 18px;
+    }
+
+    .chart-legend {
+      display: grid;
+      gap: 10px;
+    }
+
+    .legend-item {
+      display: grid;
+      grid-template-columns: 14px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .table th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid rgba(100,116,139,0.12);
+    }
+
+    .table td {
+      padding: 12px 16px;
+      font-size: 14px;
+      border-bottom: 1px solid rgba(100,116,139,0.08);
+    }
+
+    .positive { color: var(--success); }
+    .negative { color: var(--error); }
+    .neutral { color: var(--info); }
+
+    .signal-list, .risk-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .signal-item, .risk-item {
+      padding: 14px 16px;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.02);
+      display: grid;
+      gap: 8px;
+    }
+
+    .signal-item strong, .risk-item strong {
+      font-size: 15px;
+    }
+
+    .signal-item p, .risk-item p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .memo {
+      display: grid;
+      gap: 14px;
+    }
+
+    .memo-block {
+      padding: 16px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-soft);
+    }
+
+    .memo-block h4 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+
+    .memo-block p, .memo-block li {
+      color: #d6dfeb;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .memo-block ul {
+      margin: 8px 0 0 18px;
+      padding: 0;
+    }
+
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      padding: 14px 18px;
+      background: rgba(19,32,53,0.8);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .mono { font-family: "JetBrains Mono", monospace; }
+
+    @media (max-width: 1180px) {
+      .content-grid, .bottom-grid, .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .hero { flex-direction: column; }
+      .hero-metrics { width: 100%; min-width: 0; }
+    }
+
+    @media (max-width: 1024px) {
+      .app { grid-template-columns: 88px 1fr; }
+      .sidebar { padding: 18px 12px; }
+      .brand-text, .section-label, .nav a span:last-child, .agent-mini span, .settings .agent-mini div:last-child { display: none; }
+      .nav a { justify-content: center; }
+      .agent-mini { grid-template-columns: 10px 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .nav { flex-direction: row; flex-wrap: wrap; }
+      .nav a { flex: 1 1 140px; justify-content: center; }
+      .kpi-grid, .content-grid, .agents-grid, .bottom-grid, .thesis-grid, .hero-metrics {
+        grid-template-columns: 1fr;
+      }
+      .main { padding: 16px; }
+      .hero { padding: 22px; }
+      .hero h2 { font-size: 28px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Sidebar navigation">
+      <div class="brand">
+        <div class="brand-mark">IS</div>
+        <div class="brand-text">
+          <h1>InvestmentSwarm</h1>
+          <p>Multi-Agent Portfolio Command</p>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <div class="section-label">Workspace</div>
+        <a href="#consensus" class="active"><span>Analyst Consensus</span><span>01</span></a>
+        <a href="#allocation"><span>Portfolio Allocation</span><span>02</span></a>
+        <a href="#risk"><span>Risk Metrics</span><span>03</span></a>
+        <a href="#performance"><span>Performance</span><span>04</span></a>
+        <a href="#research"><span>Research Notes</span><span>05</span></a>
+      </nav>
+
+      <div class="status-stack">
+        <div class="section-label">Agent Status</div>
+        <div class="agent-mini"><div class="dot"></div><div>Market Regime Detector</div><span>Live</span></div>
+        <div class="agent-mini"><div class="dot"></div><div>Equity Analyst</div><span>Live</span></div>
+        <div class="agent-mini"><div class="dot info"></div><div>Macro Strategist</div><span>Sync</span></div>
+        <div class="agent-mini"><div class="dot"></div><div>Quant Modeler</div><span>Live</span></div>
+        <div class="agent-mini"><div class="dot warn"></div><div>Risk Allocator</div><span>Review</span></div>
+      </div>
+
+      <div class="settings">
+        <div class="section-label">System</div>
+        <div class="agent-mini"><div class="dot"></div><div>Token Budget</div><span>16M/day</span></div>
+        <div class="agent-mini"><div class="dot info"></div><div>Latency</div><span>3.8s</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="shell">
+        <section class="hero">
+          <div>
+            <span class="badge badge-info">Mountain Top Command Center</span>
+            <h2>7 specialized agents coordinating portfolio deployment in real time.</h2>
+            <p>
+              InvestmentSwarm combines deterministic regime detection with six LLM analysts for equities, macro, quantitative modeling, ESG narratives, risk allocation, and final consensus. The dashboard below simulates an institutional decision desk with live research, portfolio construction, and memo generation.
+            </p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="runConsensusBtn">Run consensus cycle</button>
+              <button class="btn btn-secondary" id="refreshSignalsBtn">Refresh signals</button>
+            </div>
+          </div>
+          <div class="hero-metrics">
+            <div class="metric-box">
+              <div class="metric-label">Portfolio NAV</div>
+              <div class="metric-value">$248.6M</div>
+              <div class="metric-sub positive">+2.4% vs benchmark</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Market Regime</div>
+              <div class="metric-value">Risk-On</div>
+              <div class="metric-sub">Confidence 82%</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Daily Tokens</div>
+              <div class="metric-value">15.8M</div>
+              <div class="metric-sub">98.7% of planned usage</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Consensus Score</div>
+              <div class="metric-value" id="consensusScore">74</div>
+              <div class="metric-sub">6 of 7 agents aligned</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid kpi-grid">
+          <div class="card">
+            <div class="metric-label">Expected Return</div>
+            <div class="metric-value">14.2%</div>
+            <div class="metric-sub">12-month forward estimate</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Target Volatility</div>
+            <div class="metric-value">11.6%</div>
+            <div class="metric-sub">Inside mandate range</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Max Drawdown Budget</div>
+            <div class="metric-value">-8.5%</div>
+            <div class="metric-sub">Current stress: -6.1%</div>
+          </div>
+          <div class="card">
+            <div class="metric-label">Pipeline Throughput</div>
+            <div class="metric-value">1,284</div>
+            <div class="metric-sub">Research items processed today</div>
+          </div>
+        </section>
+
+        <section class="grid content-grid" id="consensus">
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Analyst Consensus</h3>
+                <div class="card-subtitle">7-agent pipeline across deterministic classification and LLM reasoning layers</div>
+              </div>
+              <span class="badge badge-success">Pipeline active</span>
+            </div>
+            <div class="grid agents-grid" id="agentsGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Thesis Builder</h3>
+                <div class="card-subtitle">Synthesize conviction, sizing, catalysts, and risk controls</div>
+              </div>
+              <span class="badge badge-info">Interactive</span>
+            </div>
+            <div class="thesis-builder">
+              <div class="thesis-grid">
+                <div class="field">
+                  <label for="assetInput">Primary asset</label>
+                  <input id="assetInput" value="NVDA / AI Compute Basket" />
+                </div>
+                <div class="field">
+                  <label for="stanceInput">Stance</label>
+                  <select id="stanceInput">
+                    <option selected>Overweight</option>
+                    <option>Market Weight</option>
+                    <option>Underweight</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="horizonInput">Investment horizon</label>
+                  <input id="horizonInput" value="6–12 months" />
+                </div>
+                <div class="field">
+                  <label for="sizeInput">Target position size</label>
+                  <input id="sizeInput" value="18% sleeve allocation" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="catalystInput">Key catalysts</label>
+                <textarea id="catalystInput">Accelerating data-center capex, margin resilience, sovereign AI spending, and broadening enterprise inference demand.</textarea>
+              </div>
+              <div class="field">
+                <label for="riskInput">Principal risks</label>
+                <textarea id="riskInput">Valuation compression if rates reprice higher, export restrictions, supply chain bottlenecks, and cyclical digestion in hyperscaler spend.</textarea>
+              </div>
+              <div class="thesis-preview" aria-live="polite">
+                <p id="thesisPreview"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid bottom-grid" id="allocation">
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Portfolio Allocation</h3>
+                <div class="card-subtitle">Consensus builder output from risk allocator constraints and thematic conviction</div>
+              </div>
+              <span class="badge badge-warning">Rebalance window: 14:30 UTC</span>
+            </div>
+            <div class="chart-wrap">
+              <svg id="allocationChart" viewBox="0 0 420 260" width="100%" height="260" role="img" aria-label="Portfolio allocation chart"></svg>
+              <div class="chart-legend" id="allocationLegend"></div>
+            </div>
+          </div>
+
+          <div class="card" id="risk">
+            <div class="card-title-row">
+              <div>
+                <h3>Risk Metrics</h3>
+                <div class="card-subtitle">Realistic control ranges for institutional capital deployment</div>
+              </div>
+              <span class="badge badge-success">Within policy</span>
+            </div>
+            <div class="risk-list">
+              <div class="risk-item">
+                <strong>1-Day 95% VaR: <span class="negative">-$3.1M</span></strong>
+                <p>Driven primarily by high-beta semis and crypto beta, partially offset by duration hedges and defensive health-care exposure.</p>
+              </div>
+              <div class="risk-item">
+                <strong>Sharpe Ratio: <span class="positive">1.46</span></strong>
+                <p>Forward Sharpe remains above the committee hurdle due to strong earnings revisions and favorable breadth in AI infrastructure names.</p>
+              </div>
+              <div class="risk-item">
+                <strong>Factor Crowding: <span class="neutral">Moderate</span></strong>
+                <p>Momentum exposure is elevated but diversified across growth, quality, and selective commodity-linked cyclicals.</p>
+              </div>
+              <div class="risk-item">
+                <strong>Stress Test: CPI +50 bps shock</strong>
+                <p>Estimated portfolio impact of -2.3%, still inside the drawdown budget due to lower leverage and active hedge overlays.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid bottom-grid" id="performance">
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Market Signals</h3>
+                <div class="card-subtitle">Deterministic layer and specialist analysts feeding the current recommendation stack</div>
+              </div>
+              <span class="badge badge-info" id="signalTimestamp">Updated 09:42 ET</span>
+            </div>
+            <div class="signal-list" id="signalList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Performance Snapshot</h3>
+                <div class="card-subtitle">Model portfolio versus benchmark and operating targets</div>
+              </div>
+              <span class="badge badge-success">YTD Outperform</span>
+            </div>
+            <table class="table" aria-label="Performance table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Portfolio</th>
+                  <th>Benchmark</th>
+                  <th>Delta</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>YTD Return</td>
+                  <td>18.7%</td>
+                  <td>13.9%</td>
+                  <td class="positive">+4.8%</td>
+                </tr>
+                <tr>
+                  <td>Annualized Alpha</td>
+                  <td>5.2%</td>
+                  <td>—</td>
+                  <td class="positive">+5.2%</td>
+                </tr>
+                <tr>
+                  <td>Tracking Error</td>
+                  <td>4.1%</td>
+                  <td>—</td>
+                  <td class="neutral">Controlled</td>
+                </tr>
+                <tr>
+                  <td>Hit Rate</td>
+                  <td>61%</td>
+                  <td>48%</td>
+                  <td class="positive">+13 pts</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="grid bottom-grid" id="research">
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Investment Memo Preview</h3>
+                <div class="card-subtitle">Committee-ready summary produced by the consensus builder</div>
+              </div>
+              <span class="badge badge-info">Draft v3.2</span>
+            </div>
+            <div class="memo">
+              <div class="memo-block">
+                <h4>Recommendation</h4>
+                <p>Increase exposure to AI infrastructure and selective digital asset beta while preserving macro hedges. Maintain an overweight stance in quality growth with disciplined drawdown controls and event-sensitive rebalance triggers.</p>
+              </div>
+              <div class="memo-block">
+                <h4>Why now</h4>
+                <ul>
+                  <li>Regime detector flags supportive breadth, moderating volatility, and improving earnings revision momentum.</li>
+                  <li>Equity and quant agents agree that compute beneficiaries still screen attractively on growth persistence versus implied expectations.</li>
+                  <li>Macro strategist sees a benign near-term rates backdrop despite stickier inflation risks.</li>
+                </ul>
+              </div>
+              <div class="memo-block">
+                <h4>Risk controls</h4>
+                <ul>
+                  <li>Cap sleeve drawdown at 300 bps through hedged semis and defensives.</li>
+                  <li>Reduce crypto allocation automatically if realized volatility exceeds 55%.</li>
+                  <li>Re-run full committee workflow on any policy surprise or earnings preannouncement.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <div>
+                <h3>Research Queue</h3>
+                <div class="card-subtitle">Recent notes and pending follow-ups</div>
+              </div>
+              <span class="badge badge-warning">12 pending</span>
+            </div>
+            <table class="table" aria-label="Research notes table">
+              <thead>
+                <tr>
+                  <th>Topic</th>
+                  <th>Owner</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>US large-cap semis earnings quality</td>
+                  <td>Equity Analyst</td>
+                  <td><span class="badge badge-success">Ready</span></td>
+                </tr>
+                <tr>
+                  <td>Fed path under resilient services inflation</td>
+                  <td>Macro Strategist</td>
+                  <td><span class="badge badge-info">Updating</span></td>
+                </tr>
+                <tr>
+                  <td>Risk parity rebalance under vol spike</td>
+                  <td>Risk Allocator</td>
+                  <td><span class="badge badge-warning">Needs review</span></td>
+                </tr>
+                <tr>
+                  <td>ESG controversy scan for data-center supply chain</td>
+                  <td>ESG Analyst</td>
+                  <td><span class="badge badge-success">Ready</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="footer-bar">
+          <div>InvestmentSwarm prototype • Deterministic + 6 LLM agents • Continuous autonomous operation</div>
+          <div class="mono">throughput=1284/day latency=3.8s uptime=99.7%</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const agents = [
+      {
+        name: 'Market Regime Detector',
+        type: 'Deterministic',
+        confidence: 82,
+        status: 'Risk-On',
+        badge: 'badge-info',
+        thesis: 'Volatility compression, breadth improvement, and positive trend persistence support higher gross exposure with disciplined hedging.',
+        tags: ['50,000 calls/day', '0 tokens', 'Momentum + Correlation']
+      },
+      {
+        name: 'Equity Analyst',
+        type: 'LLM',
+        confidence: 79,
+        status: 'Bullish',
+        badge: 'badge-success',
+        thesis: 'Earnings revisions and operating leverage remain strongest in AI compute leaders, with resilient capex signaling durable demand.',
+        tags: ['~2,000 tokens/call', 'Fundamental depth', 'Large-cap growth']
+      },
+      {
+        name: 'Macro Strategist',
+        type: 'LLM',
+        confidence: 71,
+        status: 'Constructive',
+        badge: 'badge-info',
+        thesis: 'Rate volatility is easing enough to support risk assets, though inflation surprises still argue for retaining tactical hedges.',
+        tags: ['Rates + FX', 'Geopolitics', 'Commodities']
+      },
+      {
+        name: 'Quant Modeler',
+        type: 'LLM',
+        confidence: 76,
+        status: 'Positive',
+        badge: 'badge-success',
+        thesis: 'Factor signals favor quality growth and disciplined cyclicals; optimized weights improve expected return per unit of drawdown.',
+        tags: ['Mean-variance', 'Factor models', 'Optimization']
+      },
+      {
+        name: 'ESG / Narrative Analyst',
+        type: 'LLM',
+        confidence: 68,
+        status: 'Balanced',
+        badge: 'badge-warning',
+        thesis: 'Narrative momentum around sovereign AI and enterprise inference is strong, but supply-chain scrutiny warrants active controversy monitoring.',
+        tags: ['Theme detection', 'ESG scan', 'Narrative risk']
+      },
+      {
+        name: 'Risk Allocator',
+        type: 'LLM',
+        confidence: 74,
+        status: 'Approved',
+        badge: 'badge-success',
+        thesis: 'Portfolio can add growth beta while respecting drawdown, volatility, and concentration limits using hedge overlays and sleeve caps.',
+        tags: ['Risk parity', 'Drawdown constraints', 'Sizing logic']
+      },
+      {
+        name: 'Consensus Builder',
+        type: 'LLM',
+        confidence: 77,
+        status: 'Deploy',
+        badge: 'badge-success',
+        thesis: 'Six agents align on selective overweight positioning; recommendation is to scale winners without abandoning macro resilience.',
+        tags: ['Synthesis', 'Committee memo', 'Final decision']
+      }
+    ];
+
+    const allocation = [
+      { label: 'AI Equities', value: 32, color: '#2563EB' },
+      { label: 'Digital Assets', value: 14, color: '#10B981' },
+      { label: 'Defensive Health Care', value: 16, color: '#3B82F6' },
+      { label: 'Short Duration Treasuries', value: 18, color: '#F59E0B' },
+      { label: 'Energy & Commodities', value: 11, color: '#8B5CF6' },
+      { label: 'Cash & Optionality', value: 9, color: '#64748B' }
+    ];
+
+    const signalSets = [
+      [
+        { title: 'Breadth expansion across mega-cap growth', tone: 'positive', note: 'Advance/decline participation improved for the fourth consecutive session, reducing concentration concerns.' },
+        { title: 'Real yields stable after auction supply', tone: 'neutral', note: 'Macro agent reads the move as manageable for duration-sensitive equities if inflation data remains contained.' },
+        { title: 'Crypto realized volatility normalizing', tone: 'positive', note: 'Risk allocator permits a modest increase in digital asset sleeve while keeping stop discipline active.' }
+      ],
+      [
+        { title: 'Semiconductor inventory digestion risk', tone: 'negative', note: 'Equity analyst flags near-term channel checks softening at the margin despite secular strength.' },
+        { title: 'Dollar easing supports global risk', tone: 'positive', note: 'Macro strategist sees better conditions for EM liquidity and commodity-linked cyclicals.' },
+        { title: 'Cross-asset correlation remains subdued', tone: 'positive', note: 'Deterministic regime detector keeps the portfolio in a favorable diversification state.' }
+      ]
+    ];
+
+    function renderAgents() {
+      const grid = document.getElementById('agentsGrid');
+      grid.innerHTML = agents.map(agent => `
+        <article class="agent-card">
+          <div class="agent-header">
+            <div>
+              <div class="agent-name">${agent.name}</div>
+              <div class="agent-meta">${agent.type} analyst • ${agent.tags[0]}</div>
+            </div>
+            <span class="badge ${agent.badge}">${agent.status}</span>
+          </div>
+          <div>
+            <div class="score-row"><span>Confidence</span><strong>${agent.confidence}%</strong></div>
+            <div class="bar" aria-hidden="true"><span style="width:${agent.confidence}%"></span></div>
+          </div>
+          <p class="agent-thesis">${agent.thesis}</p>
+          <div class="pill-row">${agent.tags.slice(1).map(tag => `<span class="pill">${tag}</span>`).join('')}</div>
+        </article>
+      `).join('');
+    }
+
+    function polarToCartesian(cx, cy, r, angle) {
+      const a = (angle - 90) * Math.PI / 180;
+      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+    }
+
+    function describeArc(cx, cy, r, startAngle, endAngle) {
+      const start = polarToCartesian(cx, cy, r, endAngle);
+      const end = polarToCartesian(cx, cy, r, startAngle);
+      const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+      return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y} Z`;
+    }
+
+    function renderAllocation() {
+      const svg = document.getElementById('allocationChart');
+      const legend = document.getElementById('allocationLegend');
+      const cx = 132, cy = 130, r = 92;
+      let startAngle = 0;
+
+      const paths = allocation.map(item => {
+        const angle = (item.value / 100) * 360;
+        const endAngle = startAngle + angle;
+        const path = describeArc(cx, cy, r, startAngle, endAngle);
+        const mid = startAngle + angle / 2;
+        const labelPos = polarToCartesian(cx, cy, r + 28, mid);
+        const out = `
+          <path d="${path}" fill="${item.color}" opacity="0.92"></path>
+          <text x="${labelPos.x}" y="${labelPos.y}" fill="#E2E8F0" font-size="11" text-anchor="middle">${item.value}%</text>
+        `;
+        startAngle = endAngle;
+        return out;
+      }).join('');
+
+      svg.innerHTML = `
+        <rect x="0" y="0" width="420" height="260" rx="16" fill="rgba(255,255,255,0.02)"></rect>
+        <g>${paths}</g>
+        <circle cx="132" cy="130" r="48" fill="#132035"></circle>
+        <text x="132" y="122" fill="#64748B" font-size="12" text-anchor="middle">Target</text>
+        <text x="132" y="144" fill="#E2E8F0" font-size="24" font-weight="700" text-anchor="middle">100%</text>
+        <g transform="translate(250,48)">
+          <text x="0" y="0" fill="#E2E8F0" font-size="18" font-weight="600">Allocation logic</text>
+          <text x="0" y="28" fill="#64748B" font-size="13">Optimized by risk budget, regime state,</text>
+          <text x="0" y="48" fill="#64748B" font-size="13">liquidity tolerance, and catalyst strength.</text>
+          <rect x="0" y="74" width="138" height="74" rx="10" fill="rgba(37,99,235,0.10)" stroke="rgba(37,99,235,0.18)"></rect>
+          <text x="12" y="98" fill="#93C5FD" font-size="12">Expected return</text>
+          <text x="12" y="122" fill="#E2E8F0" font-size="24" font-weight="700">14.2%</text>
+          <text x="12" y="142" fill="#64748B" font-size="12">11.6% target vol</text>
+        </g>
+      `;
+
+      legend.innerHTML = allocation.map(item => `
+        <div class="legend-item">
+          <span class="swatch" style="background:${item.color}"></span>
+          <span>${item.label}</span>
+          <strong>${item.value}%</strong>
+        </div>
+      `).join('');
+    }
+
+    function renderSignals(setIndex = 0) {
+      const list = document.getElementById('signalList');
+      const toneBadge = tone => tone === 'positive' ? 'badge-success' : tone === 'negative' ? 'badge-error' : 'badge-info';
+      list.innerHTML = signalSets[setIndex].map(signal => `
+        <div class="signal-item">
+          <div class="card-title-row" style="margin-bottom:0;">
+            <strong>${signal.title}</strong>
+            <span class="badge ${toneBadge(signal.tone)}">${signal.tone}</span>
+          </div>
+          <p>${signal.note}</p>
+        </div>
+      `).join('');
+    }
+
+    function updateThesisPreview() {
+      const asset = document.getElementById('assetInput').value.trim();
+      const stance = document.getElementById('stanceInput').value;
+      const horizon = document.getElementById('horizonInput').value.trim();
+      const size = document.getElementById('sizeInput').value.trim();
+      const catalyst = document.getElementById('catalystInput').value.trim();
+      const risk = document.getElementById('riskInput').value.trim();
+      document.getElementById('thesisPreview').textContent = `${stance} ${asset} over a ${horizon} horizon with a ${size}. Core upside is supported by ${catalyst} Primary risk factors include ${risk} Consensus recommendation: scale in on liquidity windows, preserve hedges, and reassess if regime confidence falls below 70%.`;
+    }
+
+    function runConsensusCycle() {
+      const scoreEl = document.getElementById('consensusScore');
+      const newScore = 76 + Math.floor(Math.random() * 9);
+      scoreEl.textContent = newScore;
+      document.getElementById('signalTimestamp').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      renderSignals(Math.random() > 0.5 ? 1 : 0);
+    }
+
+    document.getElementById('runConsensusBtn').addEventListener('click', runConsensusCycle);
+    document.getElementById('refreshSignalsBtn').addEventListener('click', runConsensusCycle);
+    ['assetInput','stanceInput','horizonInput','sizeInput','catalystInput','riskInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateThesisPreview);
+    });
+
+    renderAgents();
+    renderAllocation();
+    renderSignals();
+    updateThesisPreview();
+  </script>
+</body>
+</html>
